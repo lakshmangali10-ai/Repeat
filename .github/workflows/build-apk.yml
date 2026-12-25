@@ -32,17 +32,28 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Run Unit Tests & Build REPEATOS Debug APK
+      - name: Locate Project, Test & Build REPEATOS Debug APK
         run: |
-          if [ -f "REPEATOS/settings.gradle.kts" ]; then
-            cd REPEATOS
+          if [ -z "$(find . -name 'settings.gradle.kts' -o -name 'settings.gradle' | head -n 1)" ]; then
+            ZIP_FILE=$(find . -maxdepth 3 -name "*.zip" | head -n 1)
+            if [ -n "$ZIP_FILE" ]; then
+              echo "Unzipping $ZIP_FILE..."
+              unzip -o "$ZIP_FILE" -d _unzipped
+            fi
           fi
+          SETTINGS=$(find . -name 'settings.gradle.kts' -o -name 'settings.gradle' | head -n 1)
+          if [ -z "$SETTINGS" ]; then
+            echo "ERROR: No Gradle project found in repo!"
+            ls -la
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$SETTINGS")
+          echo "Building project in: $PROJECT_DIR"
+          cd "$PROJECT_DIR"
           gradle testDebugUnitTest assembleDebug --stacktrace
 
       - name: Upload REPEATOS APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: REPEATOS-debug-apk
-          path: |
-            REPEATOS/app/build/outputs/apk/debug/app-debug.apk
-            app/build/outputs/apk/debug/app-debug.apk
+          path: "**/app/build/outputs/apk/debug/app-debug.apk"
