@@ -19,8 +19,13 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Configure Pre-installed Android SDK
+        run: |
+          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_DIR" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> $GITHUB_ENV
+          yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
@@ -28,12 +33,16 @@ jobs:
           gradle-version: '8.9'
 
       - name: Run Unit Tests & Build REPEATOS Debug APK
-        working-directory: REPEATOS
-        run: gradle testDebugUnitTest assembleDebug --stacktrace
+        run: |
+          if [ -f "REPEATOS/settings.gradle.kts" ]; then
+            cd REPEATOS
+          fi
+          gradle testDebugUnitTest assembleDebug --stacktrace
 
       - name: Upload REPEATOS APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: REPEATOS-debug-apk
-          path: REPEATOS/app/build/outputs/apk/debug/app-debug.apk
-          
+          path: |
+            REPEATOS/app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/debug/app-debug.apk
